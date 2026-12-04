@@ -5,7 +5,6 @@
     <string name="empty_apps">No launchable apps found</string>
     <string name="toast_launch_failed">Unable to open %1$s</string>
     <string name="toast_uninstall_failed">Unable to uninstall %1$s</string>
-    <string name="toast_favorites_full">Favorites is full (2 rows max)</string>
     <string name="menu_pin">Pin</string>
     <string name="menu_unpin">Remove</string>
     <string name="menu_uninstall">Uninstall</string>

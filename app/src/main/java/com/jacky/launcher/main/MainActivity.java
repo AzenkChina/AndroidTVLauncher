@@ -189,8 +189,16 @@ public class MainActivity extends Activity implements AppCardPresenter.OnAppLong
         // 卸载掉的应用从"常用"里清掉
         mFavorites.retainAll(new ArrayList<>(byPackage.keySet()));
 
+        // 分辨率变化导致列数变少时上限跟着变小，从末尾丢掉多出来的
+        List<String> storedFavorites = mFavorites.getFavorites();
+        int limit = mColumns * FAVORITE_ROWS;
+        if (storedFavorites.size() > limit) {
+            storedFavorites = new ArrayList<>(storedFavorites.subList(0, limit));
+            mFavorites.save(storedFavorites);
+        }
+
         List<AppModel> favorites = new ArrayList<>();
-        for (String packageName : mFavorites.getFavorites()) {
+        for (String packageName : storedFavorites) {
             AppModel app = byPackage.get(packageName);
             if (app != null) {
                 favorites.add(app.copyAsFavorite());
@@ -277,14 +285,13 @@ public class MainActivity extends Activity implements AppCardPresenter.OnAppLong
     }
 
     /**
-     * 置顶：加入"常用"。最多两行，满了就不再添加，只提示。
+     * 置顶：加入"常用"。最多两行，满了就静默忽略（不提示、不做任何操作）。
      */
     private void pinToFavorites(AppModel app) {
         String packageName = app.getPackageName();
         List<String> favorites = mFavorites.getFavorites();
         int limit = mColumns * FAVORITE_ROWS;
         if (!favorites.contains(packageName) && favorites.size() >= limit) {
-            Toast.makeText(this, R.string.toast_favorites_full, Toast.LENGTH_SHORT).show();
             return;
         }
         mFavorites.addToFront(packageName);
