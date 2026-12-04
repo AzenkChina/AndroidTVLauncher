@@ -102,8 +102,8 @@ git push origin v2.3.0
 
 注意：
 
-- CI 用 **JDK 17** 安装 SDK 组件（新版 `sdkmanager` 的要求），然后切到 **JDK 8** 跑 Gradle ——
-  Gradle 4.10.1 / AGP 3.3.0 不支持更高的 JDK。
+- CI 跑在固定镜像 `eclipse-temurin:8-jdk` 里，构建环境不随 runner 镜像变化。新版 `sdkmanager`
+  需要 JDK 17，所以 SDK 用 2020 年的命令行工具（`6609375`）引导安装 —— 那一版仍支持 Java 8。
 - 依赖只走 `google()` 和 `mavenCentral()`；万一 AGP 3.3 的某个传递依赖解析失败，
   可在 `build.gradle` 里临时取消 `jcenter()` 的注释。
 

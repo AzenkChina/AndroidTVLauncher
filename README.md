@@ -109,8 +109,9 @@ The tag drives the version: `v2.3.0` → `versionName 2.3.0`, `versionCode 20300
 
 Notes:
 
-- CI installs SDK packages with **JDK 17** (current `sdkmanager` requires it) and then switches to
-  **JDK 8** for Gradle, because Gradle 4.10.1 / AGP 3.3.0 do not run on newer JDKs.
+- CI runs inside a pinned `eclipse-temurin:8-jdk` container, so the build environment does not
+  drift with the runner image. The current `sdkmanager` requires JDK 17, so the SDK is bootstrapped
+  with the 2020 command-line tools (`6609375`), which still run on Java 8.
 - Dependencies resolve from `google()` and `mavenCentral()` only. If a transitive dependency of
   AGP 3.3.0 fails to resolve, uncomment `jcenter()` in `build.gradle` temporarily.
 

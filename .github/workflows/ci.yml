@@ -24,31 +24,21 @@ jobs:
     name: Build debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # 固定 JDK 8 环境，不受 runner 镜像升级影响
+    container:
+      image: eclipse-temurin:8-jdk
     steps:
+      # 镜像里没有 git（checkout 需要）和 zstd（actions/cache 需要）
+      - name: Prepare container
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl unzip zstd
+
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 新版 sdkmanager 需要 JDK 17，所以先用 17 装 SDK 组件
-      - name: Set up JDK 17 (for sdkmanager)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
-        run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-27" "build-tools;28.0.3"
-
-      # 工程用的是 AGP 3.3.0 + Gradle 4.10.1，只能跑 JDK 8
-      - name: Set up JDK 8 (for Gradle)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '8'
+        uses: ./.github/actions/android-sdk
 
       - name: Cache Gradle
         uses: actions/cache@v4
