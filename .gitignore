@@ -10,12 +10,13 @@
 .DS_Store
 Thumbs.db
 
-# 本地配置：SDK 路径 + 签名密码，绝对不能提交
+# 本地配置（SDK 路径）
 local.properties
 
-# 签名材料
+# 签名材料：本项目是自用工程，AndroidTVLauncherKey.jks 随仓库提供，CI 直接使用
 *.jks
 *.keystore
+!AndroidTVLauncherKey.jks
 
 # 构建产物
 *.apk

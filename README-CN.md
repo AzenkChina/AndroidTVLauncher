@@ -64,18 +64,20 @@ Leanback 卡片网格，用遥控器选中即启动——除此之外没有任�
 
 ## 签名
 
-签名信息不再写死在构建脚本里，而是从 `local.properties`（已在 .gitignore 中）读取：
+release 包用仓库里的 `AndroidTVLauncherKey.jks` 签名，这个文件是**故意提交进仓库的**：
+本项目是自用工程，密钥是临时生成的，没有保密需求，因此 CI 不需要任何 secrets。
+
+默认值写在 `app/build.gradle` 里（仓库根目录的 `AndroidTVLauncherKey.jks`，alias 为 `launcher`），
+仍可用 `-P` 参数、`local.properties` 或环境变量覆盖：
 
 ```properties
-RELEASE_STORE_FILE=AndroidTVLauncherKey.jks   # 相对仓库根目录解析
-RELEASE_STORE_PASSWORD=******
-RELEASE_KEY_ALIAS=launcher
-RELEASE_KEY_PASSWORD=******
+RELEASE_STORE_FILE=path/to/another.jks
+RELEASE_STORE_PASSWORD=...
+RELEASE_KEY_ALIAS=...
+RELEASE_KEY_PASSWORD=...
 ```
 
-没有配置 `RELEASE_STORE_FILE` 时，构建会打印一条警告并产出**未签名**的 release 包。
-
-> 曾经提交进仓库的 keystore 必须视为已泄露，对外发布前请重新生成一个。
+keystore 文件不存在时，构建会打印一条警告并产出**未签名**的 release 包。
 
 ## CI/CD
 
@@ -86,26 +88,7 @@ RELEASE_KEY_PASSWORD=******
 | [`ci.yml`](.github/workflows/ci.yml) | push 到 `master`/`main`、任意 PR、手动触发 | 构建 debug APK，作为 `app-debug-<sha>` 产物上传 |
 | [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签 | 构建**已签名**的 release APK、校验签名，并发布带 APK 附件的 GitHub Release |
 
-### 发布所需的 Secrets
-
-在仓库 *Settings → Secrets and variables → Actions* 里配置：
-
-| Secret | 内容 |
-| --- | --- |
-| `KEYSTORE_BASE64` | keystore 文件的 base64 |
-| `KEYSTORE_PASSWORD` | store 密码 |
-| `KEY_ALIAS` | key alias |
-| `KEY_PASSWORD` | key 密码 |
-
-```bash
-# Linux / macOS
-base64 -w0 AndroidTVLauncherKey.jks
-```
-
-```powershell
-# Windows PowerShell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("AndroidTVLauncherKey.jks"))
-```
+不需要配置任何 Secrets：keystore 随仓库提交，签名默认值写在构建脚本里。
 
 ### 发一个版本
 
@@ -121,7 +104,6 @@ git push origin v2.3.0
 
 - CI 用 **JDK 17** 安装 SDK 组件（新版 `sdkmanager` 的要求），然后切到 **JDK 8** 跑 Gradle ——
   Gradle 4.10.1 / AGP 3.3.0 不支持更高的 JDK。
-- 作为 secret 上传的 keystore 应该是**新的**：之前提交进仓库的那个已经公开，必须视为泄露。
 - 依赖只走 `google()` 和 `mavenCentral()`；万一 AGP 3.3 的某个传递依赖解析失败，
   可在 `build.gradle` 里临时取消 `jcenter()` 的注释。
 

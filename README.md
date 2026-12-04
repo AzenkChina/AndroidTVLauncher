@@ -68,19 +68,22 @@ Key config: `minSdkVersion 17`, `compileSdkVersion 27`, `targetSdkVersion 27`, v
 
 ## Signing
 
-Credentials are no longer hard-coded. They are read from `local.properties`, which is git-ignored:
+The release build is signed with `AndroidTVLauncherKey.jks`, which is **committed to this repository
+on purpose**: this is a personal project, the key was generated ad hoc, and there is nothing to
+protect. CI therefore needs no secrets at all.
+
+Defaults live in `app/build.gradle` — keystore `AndroidTVLauncherKey.jks` at the repo root, alias
+`launcher`. They can still be overridden by `-P` properties, `local.properties`, or environment
+variables:
 
 ```properties
-RELEASE_STORE_FILE=AndroidTVLauncherKey.jks   # resolved relative to the repo root
-RELEASE_STORE_PASSWORD=******
-RELEASE_KEY_ALIAS=launcher
-RELEASE_KEY_PASSWORD=******
+RELEASE_STORE_FILE=path/to/another.jks
+RELEASE_STORE_PASSWORD=...
+RELEASE_KEY_ALIAS=...
+RELEASE_KEY_PASSWORD=...
 ```
 
-Without `RELEASE_STORE_FILE` the build prints a warning and produces an **unsigned** release APK.
-
-> The keystore that used to be committed to this repository must be treated as compromised.
-> Generate a new one before publishing builds.
+If the keystore file is missing, the build prints a warning and produces an **unsigned** release APK.
 
 ## CI/CD
 
@@ -91,26 +94,8 @@ Two GitHub Actions workflows are included:
 | [`ci.yml`](.github/workflows/ci.yml) | push to `master`/`main`, any PR, manual run | builds a debug APK and uploads it as the `app-debug-<sha>` artifact |
 | [`release.yml`](.github/workflows/release.yml) | pushing a tag matching `v*` | builds a **signed** release APK, verifies the signature, and publishes a GitHub Release with the APK attached |
 
-### Secrets for releases
-
-Configure these under *Settings → Secrets and variables → Actions*:
-
-| Secret | Content |
-| --- | --- |
-| `KEYSTORE_BASE64` | base64 of the keystore file |
-| `KEYSTORE_PASSWORD` | store password |
-| `KEY_ALIAS` | key alias |
-| `KEY_PASSWORD` | key password |
-
-```bash
-# Linux / macOS
-base64 -w0 AndroidTVLauncherKey.jks
-```
-
-```powershell
-# Windows PowerShell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("AndroidTVLauncherKey.jks"))
-```
+No repository secrets are required: the keystore is committed and the signing defaults are part of
+the build script.
 
 ### Cut a release
 
@@ -126,8 +111,6 @@ Notes:
 
 - CI installs SDK packages with **JDK 17** (current `sdkmanager` requires it) and then switches to
   **JDK 8** for Gradle, because Gradle 4.10.1 / AGP 3.3.0 do not run on newer JDKs.
-- The keystore uploaded as a secret should be a **new** one — the key that was previously committed
-  to this repository is public and must be considered compromised.
 - Dependencies resolve from `google()` and `mavenCentral()` only. If a transitive dependency of
   AGP 3.3.0 fails to resolve, uncomment `jcenter()` in `build.gradle` temporarily.
 
