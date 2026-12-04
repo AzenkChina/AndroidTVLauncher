@@ -24,7 +24,8 @@ Derived from [JackyAndroid/AndroidTVLauncher](https://github.com/JackyAndroid/An
   placeholder while loading.
 - **Fail-safe launching** — explicit `ComponentName`, `FLAG_ACTIVITY_NEW_TASK`, and a toast plus
   list refresh if the app disappeared in the meantime.
-- **Bloatware filter** — hides a handful of Rockchip/Amlogic system packages by default.
+- **Only your own apps** — every `FLAG_SYSTEM` app is hidden, so the grid only lists what you
+  installed; the system Settings app is pinned as the very last card so it stays reachable.
 
 ## Layout
 
@@ -118,6 +119,9 @@ Notes:
 ## Customize
 
 - **Hidden packages** — `HIDDEN_PACKAGES` in `AppDataManage`; the launcher never lists itself.
+- **System apps** — every `FLAG_SYSTEM` app is hidden. Add exceptions to `VISIBLE_SYSTEM_APPS`
+  (for example a preinstalled Play Store), and set `SETTINGS_PACKAGE` if auto-detection picks a
+  different settings app than the one you want pinned at the end.
 - **Card size / columns** — `card_width` and `card_gap` in `res/values/dimens.xml`
   (columns are derived from screen width, clamped to 3–8).
 - **Section titles, empty state, toast** — `res/values/strings.xml` and `res/values-zh-rCN/strings.xml`.

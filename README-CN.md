@@ -21,7 +21,8 @@ Leanback 卡片网格，用遥控器选中即启动——除此之外没有任�
 - **图标不阻塞界面** —— 由 2 个后台线程解码，`LruCache` 缓存 64 个，加载期间显示占位图。
 - **启动有兜底** —— 用 `ComponentName` 精确启动并带 `FLAG_ACTIVITY_NEW_TASK`；
   应用已被卸载时弹提示并立即刷新。
-- **预装应用过滤** —— 默认隐藏一批 Rockchip/Amlogic 的系统组件。
+- **只显示自己装的应用** —— 系统自带应用（`FLAG_SYSTEM`）全部屏蔽，网格里只留你自己装的应用；
+  系统「设置」固定作为最后一张卡片，保证还能进设置。
 
 ## 布局
 
@@ -110,6 +111,9 @@ git push origin v2.3.0
 ## 自定义
 
 - **隐藏应用** —— `AppDataManage` 里的 `HIDDEN_PACKAGES`；桌面自身永远不会列出。
+- **系统应用** —— 所有 `FLAG_SYSTEM` 应用都会被隐藏。需要放行个别系统应用（比如盒子自带的
+  Play 商店）就加进 `VISIBLE_SYSTEM_APPS`；如果自动识别的设置应用不是你想要的，
+  把 `SETTINGS_PACKAGE` 写成那个包名即可。
 - **卡片尺寸 / 列数** —— `res/values/dimens.xml` 的 `card_width`、`card_gap`
   （列数由屏幕宽度推算，限制在 3~8 列）。
 - **分组名、空态文案、启动失败提示** —— `res/values/strings.xml` 与 `res/values-zh-rCN/strings.xml`。

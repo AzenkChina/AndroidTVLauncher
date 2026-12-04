@@ -12,6 +12,8 @@ public class AppModel {
     private String launcherName;
     private String name;
     private boolean game;
+    /** 是否固定排在列表最后（系统设置）。 */
+    private boolean pinnedLast;
 
     public String getPackageName() {
         return packageName;
@@ -45,8 +47,17 @@ public class AppModel {
         this.game = game;
     }
 
+    public boolean isPinnedLast() {
+        return pinnedLast;
+    }
+
+    public void setPinnedLast(boolean pinnedLast) {
+        this.pinnedLast = pinnedLast;
+    }
+
     @Override
     public String toString() {
-        return "AppModel{packageName='" + packageName + "', name='" + name + "', game=" + game + '}';
+        return "AppModel{packageName='" + packageName + "', name='" + name + "', game=" + game
+                + ", pinnedLast=" + pinnedLast + '}';
     }
 }
