@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 理想卡片宽度，用于估算一行的列数；实际宽度由屏幕宽度均分得到 -->
+    <dimen name="card_width">156dp</dimen>
+    <!-- 卡片间距，同时作为列数估算的余量 -->
+    <dimen name="card_gap">12dp</dimen>
+</resources>

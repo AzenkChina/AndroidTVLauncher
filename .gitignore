@@ -1,7 +1,23 @@
+# Gradle
 .gradle
-.idea
-.DS_Store
 /build
+/app/build
 /captures
+
+# IDE
+.idea
 *.iml
+.DS_Store
+Thumbs.db
+
+# 本地配置：SDK 路径 + 签名密码，绝对不能提交
 local.properties
+
+# 签名材料
+*.jks
+*.keystore
+
+# 构建产物
+*.apk
+*.aab
+/app/release/

@@ -1,60 +1,163 @@
 package com.jacky.launcher.app;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.support.v17.leanback.widget.ImageCardView;
 import android.support.v17.leanback.widget.Presenter;
+import android.util.LruCache;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 
 import com.jacky.launcher.R;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
- * ImageCard Presenter
+ * 应用卡片 Presenter。
  *
- * @author jacky
- * @version v1.0
- * @since 16/7/16
+ * <p>图标在后台线程解码并做 LRU 缓存：主线程只负责把结果贴到卡片上，
+ * 不再在 {@code onCreate} 里同步加载全部应用的图标。</p>
  */
 public class AppCardPresenter extends Presenter {
 
+    /** 缓存多少个图标；超出后按最近最少使用淘汰。 */
+    private static final int ICON_CACHE_COUNT = 64;
+
+    /** 所有 Presenter 共用一组后台线程，避免反复创建线程池。 */
+    private static final ExecutorService ICON_LOADER = Executors.newFixedThreadPool(2);
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+
+    private final int mCardWidth;
+    private final int mCardHeight;
+    private final LruCache<String, Drawable> mIconCache =
+            new LruCache<String, Drawable>(ICON_CACHE_COUNT) {
+                @Override
+                protected int sizeOf(String key, Drawable value) {
+                    // 按条目数计数，避免依赖 Drawable 的具体类型
+                    return 1;
+                }
+            };
+
     private Context mContext;
+    private Drawable mPlaceholder;
+
+    public AppCardPresenter(int cardWidth, int cardHeight) {
+        mCardWidth = cardWidth;
+        mCardHeight = cardHeight;
+    }
 
     @Override
     public ViewHolder onCreateViewHolder(ViewGroup parent) {
         mContext = parent.getContext();
-        Drawable mDefaultCardImage = mContext.getResources().getDrawable(R.drawable.pic_default);
+        if (mPlaceholder == null) {
+            mPlaceholder = mContext.getResources().getDrawable(R.drawable.pic_default);
+        }
+
         ImageCardView cardView = new ImageCardView(mContext) {
+            private View mInfoField;
+            private int mSelectedBackground;
+            private int mDefaultBackground;
+
             @Override
             public void setSelected(boolean selected) {
-                int selected_background = mContext.getResources().getColor(R.color.detail_background);
-                int default_background = mContext.getResources().getColor(R.color.default_background);
-                int color = selected ? selected_background : default_background;
-                findViewById(R.id.info_field).setBackgroundColor(color);
+                // 只解析一次，避免每次焦点移动都 findViewById + getColor
+                if (mInfoField == null) {
+                    mInfoField = findViewById(R.id.info_field);
+                    mSelectedBackground = getResources().getColor(R.color.detail_background);
+                    mDefaultBackground = getResources().getColor(R.color.default_background);
+                }
+                if (mInfoField != null) {
+                    mInfoField.setBackgroundColor(selected ? mSelectedBackground : mDefaultBackground);
+                }
                 super.setSelected(selected);
             }
         };
         cardView.setFocusable(true);
         cardView.setFocusableInTouchMode(true);
-        return new ViewHolder(cardView);
+        cardView.setMainImageDimensions(mCardWidth, mCardHeight);
+        cardView.setMainImageScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        return new CardViewHolder(cardView);
     }
 
     @Override
     public void onBindViewHolder(ViewHolder viewHolder, Object item) {
-        ImageCardView cardView = (ImageCardView) viewHolder.view;
-        int CARD_WIDTH = 313;
-        int CARD_HEIGHT = 176;
-        cardView.setMainImageDimensions(CARD_WIDTH, CARD_HEIGHT);
-        AppModel appBean = (AppModel) item;
-        cardView.setMainImageScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        cardView.getMainImageView().setImageDrawable(appBean.getIcon());
-        cardView.setTitleText(appBean.getName());
+        CardViewHolder holder = (CardViewHolder) viewHolder;
+        AppModel app = (AppModel) item;
+
+        holder.boundPackage = app.getPackageName();
+        holder.cardView.setTitleText(app.getName());
+
+        Drawable cached = mIconCache.get(app.getPackageName());
+        if (cached != null) {
+            holder.cardView.setMainImage(cached);
+            return;
+        }
+        holder.cardView.setMainImage(mPlaceholder);
+        loadIconAsync(holder, app);
     }
 
     @Override
     public void onUnbindViewHolder(ViewHolder viewHolder) {
-        ImageCardView cardView = (ImageCardView) viewHolder.view;
-        cardView.setBadgeImage(null);
-        cardView.setMainImage(null);
+        CardViewHolder holder = (CardViewHolder) viewHolder;
+        holder.boundPackage = null;
+        holder.cardView.setBadgeImage(null);
+        holder.cardView.setMainImage(null);
+    }
+
+    private void loadIconAsync(final CardViewHolder holder, final AppModel app) {
+        final String packageName = app.getPackageName();
+        ICON_LOADER.execute(new Runnable() {
+            @Override
+            public void run() {
+                final Drawable icon = loadIcon(packageName, app.getLauncherName());
+                if (icon == null) {
+                    // 应用可能刚被卸载，保留占位图即可
+                    return;
+                }
+                mIconCache.put(packageName, icon);
+                MAIN_HANDLER.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        // 卡片可能已被复用给别的应用，确认包名后再贴图
+                        if (packageName.equals(holder.boundPackage)) {
+                            holder.cardView.setMainImage(icon);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private Drawable loadIcon(String packageName, String launcherName) {
+        PackageManager pm = mContext.getPackageManager();
+        if (launcherName != null) {
+            try {
+                return pm.getActivityIcon(new ComponentName(packageName, launcherName));
+            } catch (PackageManager.NameNotFoundException ignored) {
+                // 继续尝试应用级图标
+            }
+        }
+        try {
+            return pm.getApplicationIcon(packageName);
+        } catch (PackageManager.NameNotFoundException ignored) {
+            return null;
+        }
+    }
+
+    static class CardViewHolder extends ViewHolder {
+        final ImageCardView cardView;
+        /** 当前卡片绑定的包名，用于丢弃过期的异步回调。 */
+        String boundPackage;
+
+        CardViewHolder(ImageCardView view) {
+            super(view);
+            cardView = view;
+        }
     }
 }

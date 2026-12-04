@@ -1,49 +1,83 @@
 apply plugin: 'com.android.application'
-//apply plugin: 'kotlin-android'
+
+/*
+ * 配置来源优先级：-P 参数 > local.properties（本地开发）> 环境变量（GitHub Actions）
+ *
+ * CI 通过 GitHub Secrets 注入：
+ *   RELEASE_STORE_FILE / RELEASE_STORE_PASSWORD / RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD
+ *   APK_VERSION_NAME / APK_VERSION_CODE（由 tag 推导）
+ */
+def props = new Properties()
+def propsFile = rootProject.file('local.properties')
+if (propsFile.exists()) {
+    propsFile.withInputStream { props.load(it) }
+}
+
+def conf = { String key ->
+    def value = project.findProperty(key)
+    if (value == null) {
+        value = props.getProperty(key)
+    }
+    if (value == null) {
+        value = System.getenv(key)
+    }
+    return value
+}
+
+def apkVersionName = conf('APK_VERSION_NAME') ?: '2.2'
+def apkVersionCode = (conf('APK_VERSION_CODE') ?: '22').toInteger()
+
+def storeFilePath = conf('RELEASE_STORE_FILE')
+def keystoreFile = storeFilePath == null ? null : rootProject.file(storeFilePath)
+def hasSigningConfig = keystoreFile != null && keystoreFile.exists()
+
+if (!hasSigningConfig) {
+    logger.warn('没有可用的签名配置，release 包将不会签名（本地放 local.properties，CI 用 RELEASE_* secrets）')
+}
 
 android {
     compileSdkVersion 27
+    buildToolsVersion '28.0.3'
 
     defaultConfig {
         applicationId "com.jacky.launcher"
         minSdkVersion 17
         targetSdkVersion 27
-        versionCode 21
-        versionName "2.1"
+        versionCode apkVersionCode
+        versionName apkVersionName
     }
 
     signingConfigs {
-        debug {
-
-        }
         release {
-            storeFile file("../AndroidTVLauncherKey.jks")
-            storePassword "123456"
-            keyAlias "launcher"
-            keyPassword "123456"
+            if (hasSigningConfig) {
+                storeFile keystoreFile
+                storePassword conf('RELEASE_STORE_PASSWORD')
+                keyAlias conf('RELEASE_KEY_ALIAS')
+                keyPassword conf('RELEASE_KEY_PASSWORD')
+            }
         }
     }
 
     buildTypes {
         release {
-            minifyEnabled false
-            shrinkResources false
-            signingConfig signingConfigs.release
+            // 只有几百行代码，混淆 + 资源压缩能把 APK 压到 1MB 量级；
+            // 如果刷机后桌面启动即崩，先把下面两行改回 false 以排除混淆因素。
+            minifyEnabled true
+            shrinkResources true
+            signingConfig hasSigningConfig ? signingConfigs.release : null
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
 }
 
+// 源码里有中文注释，统一按 UTF-8 编译，避免 Windows 默认 GBK 造成乱码/报错
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+}
+
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
+    // leanback 依赖 support-v4，显式保留避免依赖解析变化时缺类
     implementation 'com.android.support:support-v4:27.0.1'
-    implementation "com.android.support:appcompat-v7:27.0.1"
     implementation 'com.android.support:leanback-v17:27.0.1'
-    implementation 'com.android.support:preference-leanback-v17:27.0.1'
-
-    implementation 'fm.jiecao:jiecaovideoplayer:4.6.4'
-    implementation 'com.github.bumptech.glide:glide:3.4.+'
-    implementation 'org.jetbrains:annotations-java5:15.0'
-
-//    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
 }
