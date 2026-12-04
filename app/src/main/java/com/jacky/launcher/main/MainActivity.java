@@ -1,12 +1,15 @@
 package com.jacky.launcher.main;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.net.Uri;
 import android.os.Bundle;
 import android.support.v17.leanback.app.BrowseFragment;
 import android.support.v17.leanback.widget.ArrayObjectAdapter;
@@ -14,10 +17,12 @@ import android.support.v17.leanback.widget.HeaderItem;
 import android.support.v17.leanback.widget.ListRow;
 import android.support.v17.leanback.widget.ListRowPresenter;
 import android.support.v17.leanback.widget.OnItemViewClickedListener;
+import android.support.v17.leanback.widget.OnItemViewSelectedListener;
 import android.support.v17.leanback.widget.Presenter;
 import android.support.v17.leanback.widget.Row;
 import android.support.v17.leanback.widget.RowPresenter;
 import android.util.DisplayMetrics;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -26,22 +31,34 @@ import com.jacky.launcher.R;
 import com.jacky.launcher.app.AppCardPresenter;
 import com.jacky.launcher.app.AppDataManage;
 import com.jacky.launcher.app.AppModel;
+import com.jacky.launcher.app.FavoritesStore;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * 极简 TV 桌面：把可启动应用按屏幕宽度铺成若干行，点击即启动。
+ * 极简 TV 桌面。
+ *
+ * <p>分组：先是"常用"（为空时整组不显示），然后是"应用"（全部应用，系统设置固定在最后）。</p>
  */
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements AppCardPresenter.OnAppLongClickListener {
+
+    /** "常用"最多显示几行。 */
+    private static final int FAVORITE_ROWS = 2;
 
     private BrowseFragment mBrowseFragment;
     private ListRowPresenter mRowPresenter;
     private AppCardPresenter mCardPresenter;
     private AppDataManage mAppDataManage;
+    private FavoritesStore mFavorites;
     private TextView mEmptyView;
     /** 每行卡片数，按屏幕宽度动态计算。 */
     private int mColumns = 5;
+
+    /** 当前焦点所在的卡片，供遥控器菜单键使用。 */
+    private AppModel mSelectedApp;
 
     /** 应用列表需要重建（有应用被安装/卸载/更新）。 */
     private boolean mDirty;
@@ -66,10 +83,12 @@ public class MainActivity extends Activity {
         mBrowseFragment = (BrowseFragment) getFragmentManager().findFragmentById(R.id.browse_fragment);
         mEmptyView = (TextView) findViewById(R.id.empty_view);
         mAppDataManage = new AppDataManage(this);
+        mFavorites = new FavoritesStore(this);
 
         initCardMetrics();
 
         mBrowseFragment.setHeadersState(BrowseFragment.HEADERS_DISABLED);
+
         mBrowseFragment.setOnItemViewClickedListener(new OnItemViewClickedListener() {
             @Override
             public void onItemClicked(Presenter.ViewHolder itemViewHolder, Object item,
@@ -77,6 +96,13 @@ public class MainActivity extends Activity {
                 if (item instanceof AppModel) {
                     launchApp((AppModel) item);
                 }
+            }
+        });
+        mBrowseFragment.setOnItemViewSelectedListener(new OnItemViewSelectedListener() {
+            @Override
+            public void onItemSelected(Presenter.ViewHolder itemViewHolder, Object item,
+                                       RowPresenter.ViewHolder rowViewHolder, Row row) {
+                mSelectedApp = item instanceof AppModel ? (AppModel) item : null;
             }
         });
 
@@ -109,6 +135,25 @@ public class MainActivity extends Activity {
     }
 
     /**
+     * 遥控器上的"菜单/右键"键：对当前选中的卡片弹出和长按一样的菜单。
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && mSelectedApp != null) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                showAppMenu(mSelectedApp);
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public void onAppLongClick(AppModel app) {
+        showAppMenu(app);
+    }
+
+    /**
      * 按屏幕宽度估算一行放几张卡片，再把行宽均分给每张卡片。
      *
      * <p>不直接写死像素：盒子的 density 上报差异很大（1080p 可能报 320dpi 也可能报 160dpi），
@@ -125,35 +170,41 @@ public class MainActivity extends Activity {
         int cardWidth = metrics.widthPixels / mColumns - gap;
         int cardHeight = cardWidth * 9 / 16;
 
-        mCardPresenter = new AppCardPresenter(cardWidth, cardHeight);
+        mCardPresenter = new AppCardPresenter(cardWidth, cardHeight, this);
         mRowPresenter = new ListRowPresenter();
     }
 
     /**
-     * 扫一次应用列表，分成「应用 / 游戏」两组后整体重建。
-     *
-     * <p>每次都换一个新的 adapter 再 setAdapter，而不是 clear() 后逐行 add：
-     * 后者会让 Leanback 的行选择在数据清空的一瞬间失效，装完应用回到桌面时可能出现「没有焦点」。</p>
+     * 扫一次应用列表，拼出"常用 + 应用"两组后整体重建。
      */
     private void rebuildRows() {
         mDirty = false;
 
-        List<AppModel> apps = new ArrayList<>();
-        List<AppModel> games = new ArrayList<>();
-        for (AppModel app : mAppDataManage.getAllApps()) {
-            if (app.isGame()) {
-                games.add(app);
-            } else {
-                apps.add(app);
+        List<AppModel> apps = mAppDataManage.getAllApps();
+
+        Map<String, AppModel> byPackage = new HashMap<>();
+        for (AppModel app : apps) {
+            byPackage.put(app.getPackageName(), app);
+        }
+        // 卸载掉的应用从"常用"里清掉
+        mFavorites.retainAll(new ArrayList<>(byPackage.keySet()));
+
+        List<AppModel> favorites = new ArrayList<>();
+        for (String packageName : mFavorites.getFavorites()) {
+            AppModel app = byPackage.get(packageName);
+            if (app != null) {
+                favorites.add(app.copyAsFavorite());
             }
         }
 
         ArrayObjectAdapter rows = new ArrayObjectAdapter(mRowPresenter);
+        if (!favorites.isEmpty()) {
+            addRows(rows, favorites, getString(R.string.section_favorites));
+        }
         addRows(rows, apps, getString(R.string.section_apps));
-        addRows(rows, games, getString(R.string.section_games));
         mBrowseFragment.setAdapter(rows);
 
-        boolean empty = apps.isEmpty() && games.isEmpty();
+        boolean empty = apps.isEmpty();
         mEmptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
     }
 
@@ -189,13 +240,71 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * 启动失败通常意味着应用刚被卸载：提示一下并立即刷新列表。
+     * 启动失败通常意味着应用刚被卸载：提示一下并刷新列表。
      */
     private void onLaunchFailed(AppModel app) {
         Toast.makeText(this, getString(R.string.toast_launch_failed, app.getName()),
                 Toast.LENGTH_SHORT).show();
         mDirty = true;
         rebuildRows();
+    }
+
+    /**
+     * 长按菜单：应用分组里是"置顶 / 卸载"，常用分组里是"剔除 / 卸载"。
+     */
+    private void showAppMenu(final AppModel app) {
+        final boolean inFavorites = app.isFavorite();
+        String first = getString(inFavorites ? R.string.menu_unpin : R.string.menu_pin);
+        String second = getString(R.string.menu_uninstall);
+
+        new AlertDialog.Builder(this)
+                .setTitle(app.getName())
+                .setItems(new String[]{first, second}, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (which == 0) {
+                            if (inFavorites) {
+                                removeFromFavorites(app);
+                            } else {
+                                pinToFavorites(app);
+                            }
+                        } else {
+                            uninstall(app);
+                        }
+                    }
+                })
+                .show();
+    }
+
+    /**
+     * 置顶：加入"常用"。最多两行，满了就不再添加，只提示。
+     */
+    private void pinToFavorites(AppModel app) {
+        String packageName = app.getPackageName();
+        List<String> favorites = mFavorites.getFavorites();
+        int limit = mColumns * FAVORITE_ROWS;
+        if (!favorites.contains(packageName) && favorites.size() >= limit) {
+            Toast.makeText(this, R.string.toast_favorites_full, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        mFavorites.addToFront(packageName);
+        rebuildRows();
+    }
+
+    private void removeFromFavorites(AppModel app) {
+        mFavorites.remove(app.getPackageName());
+        rebuildRows();
+    }
+
+    private void uninstall(AppModel app) {
+        Intent intent = new Intent(Intent.ACTION_DELETE);
+        intent.setData(Uri.parse("package:" + app.getPackageName()));
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, getString(R.string.toast_uninstall_failed, app.getName()),
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 
     /**

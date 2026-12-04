@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <resources>
     <string name="app_name">菜单</string>
+    <string name="section_favorites">常用</string>
     <string name="section_apps">应用</string>
-    <string name="section_games">游戏</string>
     <string name="empty_apps">没有可启动的应用</string>
     <string name="toast_launch_failed">无法打开 %1$s</string>
+    <string name="toast_uninstall_failed">无法卸载 %1$s</string>
+    <string name="toast_favorites_full">常用已满（最多两行）</string>
+    <string name="menu_pin">置顶</string>
+    <string name="menu_unpin">剔除</string>
+    <string name="menu_uninstall">卸载</string>
 </resources>

@@ -23,8 +23,15 @@ import java.util.concurrent.Executors;
  *
  * <p>图标在后台线程解码并做 LRU 缓存：主线程只负责把结果贴到卡片上，
  * 不再在 {@code onCreate} 里同步加载全部应用的图标。</p>
+ *
+ * <p>长按卡片会回调 {@link OnAppLongClickListener}，由 Activity 决定弹什么菜单。</p>
  */
 public class AppCardPresenter extends Presenter {
+
+    /** 长按卡片时回调给 Activity。 */
+    public interface OnAppLongClickListener {
+        void onAppLongClick(AppModel app);
+    }
 
     /** 缓存多少个图标；超出后按最近最少使用淘汰。 */
     private static final int ICON_CACHE_COUNT = 64;
@@ -35,6 +42,7 @@ public class AppCardPresenter extends Presenter {
 
     private final int mCardWidth;
     private final int mCardHeight;
+    private final OnAppLongClickListener mLongClickListener;
     private final LruCache<String, Drawable> mIconCache =
             new LruCache<String, Drawable>(ICON_CACHE_COUNT) {
                 @Override
@@ -47,9 +55,11 @@ public class AppCardPresenter extends Presenter {
     private Context mContext;
     private Drawable mPlaceholder;
 
-    public AppCardPresenter(int cardWidth, int cardHeight) {
+    public AppCardPresenter(int cardWidth, int cardHeight,
+                            OnAppLongClickListener longClickListener) {
         mCardWidth = cardWidth;
         mCardHeight = cardHeight;
+        mLongClickListener = longClickListener;
     }
 
     @Override
@@ -82,7 +92,19 @@ public class AppCardPresenter extends Presenter {
         cardView.setFocusableInTouchMode(true);
         cardView.setMainImageDimensions(mCardWidth, mCardHeight);
         cardView.setMainImageScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        return new CardViewHolder(cardView);
+
+        final CardViewHolder holder = new CardViewHolder(cardView);
+        cardView.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View view) {
+                if (holder.boundApp == null || mLongClickListener == null) {
+                    return false;
+                }
+                mLongClickListener.onAppLongClick(holder.boundApp);
+                return true;   // 吞掉松手后的点击，避免长按又启动一次
+            }
+        });
+        return holder;
     }
 
     @Override
@@ -90,6 +112,7 @@ public class AppCardPresenter extends Presenter {
         CardViewHolder holder = (CardViewHolder) viewHolder;
         AppModel app = (AppModel) item;
 
+        holder.boundApp = app;
         holder.boundPackage = app.getPackageName();
         holder.cardView.setTitleText(app.getName());
 
@@ -105,6 +128,7 @@ public class AppCardPresenter extends Presenter {
     @Override
     public void onUnbindViewHolder(ViewHolder viewHolder) {
         CardViewHolder holder = (CardViewHolder) viewHolder;
+        holder.boundApp = null;
         holder.boundPackage = null;
         holder.cardView.setBadgeImage(null);
         holder.cardView.setMainImage(null);
@@ -150,10 +174,17 @@ public class AppCardPresenter extends Presenter {
         }
     }
 
+    /** 图标缓存占用的内存，卸载/低内存时可以直接丢掉。 */
+    public void clearIconCache() {
+        mIconCache.evictAll();
+    }
+
     static class CardViewHolder extends ViewHolder {
         final ImageCardView cardView;
         /** 当前卡片绑定的包名，用于丢弃过期的异步回调。 */
         String boundPackage;
+        /** 当前卡片绑定的数据，长按时用。 */
+        AppModel boundApp;
 
         CardViewHolder(ImageCardView view) {
             super(view);

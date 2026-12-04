@@ -16,7 +16,9 @@ Derived from [JackyAndroid/AndroidTVLauncher](https://github.com/JackyAndroid/An
   chosen as the system launcher.
 - **Leanback UI** — `BrowseFragment` with navigation headers disabled and `ImageCardView` cards.
 - **Alphabetical order** — `Collator` sorting, so Chinese app names come out in pinyin order.
-- **Separate games section** — apps declaring `android:isGame="true"` get their own section.
+- **Favorites section** — long-press a card (or press the remote's menu key) and pick "Pin" to add it
+  to a favorites group shown above the app list. The group is hidden while empty, capped at two rows,
+  and cards inside it offer "Remove" / "Uninstall" instead.
 - **Adaptive grid** — 3–8 columns and 16:9 cards computed from the real screen width; works on
   720p / 1080p / 4K and on boxes that report an unusual density.
 - **Live list** — the grid is rebuilt when apps are installed, removed or updated, without a reboot.

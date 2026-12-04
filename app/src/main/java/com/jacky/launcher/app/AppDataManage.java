@@ -125,7 +125,6 @@ public class AppDataManage {
             app.setPackageName(packageName);
             app.setLauncherName(activityInfo.name);
             app.setName(loadName(pm, activityInfo, packageName));
-            app.setGame(isGame(activityInfo.applicationInfo));
             app.setPinnedLast(isSettings);
             result.add(app);
         }
@@ -171,10 +170,6 @@ public class AppDataManage {
 
     private static boolean isSystemApp(ApplicationInfo info) {
         return info != null && (info.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-    }
-
-    private static boolean isGame(ApplicationInfo info) {
-        return info != null && (info.flags & ApplicationInfo.FLAG_IS_GAME) != 0;
     }
 
     private boolean isHidden(String packageName) {
