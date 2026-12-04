@@ -21,11 +21,15 @@ jobs:
     # 与 CI 相同的固定 JDK 8 环境
     container:
       image: eclipse-temurin:8-jdk
+    # 容器任务的默认 shell 是 sh，这里统一改成 bash（脚本里用到了 bash 语法）
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Prepare container
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends git ca-certificates curl unzip zstd
+          apt-get install -y -qq --no-install-recommends bash git ca-certificates curl unzip zstd
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,7 +49,7 @@ jobs:
       - name: Set up Android SDK
         uses: ./.github/actions/android-sdk
 
-      # v2.3.0 -> versionName 2.3.0 / versionCode 20300
+      # v2.4.0 -> versionName 2.4.0 / versionCode 20400
       - name: Derive version from tag
         run: |
           set -euo pipefail
@@ -70,7 +74,13 @@ jobs:
 
       - name: Verify signature
         run: |
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$APK" ]; then
+            echo "::error::没有找到已签名的 $APK，说明 keystore 没被用上"
+            ls -l app/build/outputs/apk/release || true
+            exit 1
+          fi
           echo "APK: $APK"
           "$ANDROID_HOME/build-tools/28.0.3/apksigner" verify --print-certs "$APK"
 

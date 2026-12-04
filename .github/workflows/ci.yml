@@ -27,12 +27,16 @@ jobs:
     # 固定 JDK 8 环境，不受 runner 镜像升级影响
     container:
       image: eclipse-temurin:8-jdk
+    # 容器任务的默认 shell 是 sh，这里统一改成 bash，脚本里就可以放心用 bash 语法
+    defaults:
+      run:
+        shell: bash
     steps:
       # 镜像里没有 git（checkout 需要）和 zstd（actions/cache 需要）
       - name: Prepare container
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends git ca-certificates curl unzip zstd
+          apt-get install -y -qq --no-install-recommends bash git ca-certificates curl unzip zstd
 
       - name: Checkout
         uses: actions/checkout@v4
