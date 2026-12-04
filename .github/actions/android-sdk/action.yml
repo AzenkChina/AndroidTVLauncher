@@ -20,18 +20,36 @@ runs:
         SDK_ROOT="${ANDROID_SDK_ROOT:-/opt/android-sdk}"
         echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
         echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
-        mkdir -p "${SDK_ROOT}/cmdline-tools"
-        curl -sSLo /tmp/cmdline-tools.zip \
+
+        # -f: HTTP 错误直接失败，避免把错误页当成 zip 解压
+        curl -fsSLo /tmp/cmdline-tools.zip \
           https://dl.google.com/android/repository/commandlinetools-linux-6609375_latest.zip
+        rm -rf /tmp/cmdline-tools
+        mkdir -p /tmp/cmdline-tools
         unzip -q -o /tmp/cmdline-tools.zip -d /tmp/cmdline-tools
+
+        # 不假设包内顶层目录名，直接定位 sdkmanager
+        SDKMANAGER_PATH="$(find /tmp/cmdline-tools -type f -name sdkmanager -print -quit)"
+        if [ -z "${SDKMANAGER_PATH}" ]; then
+          echo "::error::解压后找不到 sdkmanager，实际结构如下："
+          ls -la /tmp/cmdline-tools || true
+          find /tmp/cmdline-tools -maxdepth 3 | head -n 40 || true
+          exit 1
+        fi
+        TOOLS_DIR="$(cd "$(dirname "${SDKMANAGER_PATH}")/.." && pwd)"
+        echo "cmdline-tools 目录: ${TOOLS_DIR} (${SDKMANAGER_PATH})"
+
+        mkdir -p "${SDK_ROOT}/cmdline-tools"
         rm -rf "${SDK_ROOT}/cmdline-tools/latest"
-        mv /tmp/cmdline-tools/cmdline-tools "${SDK_ROOT}/cmdline-tools/latest"
+        mv "${TOOLS_DIR}" "${SDK_ROOT}/cmdline-tools/latest"
+        chmod +x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
 
     - name: Accept SDK licenses
       shell: bash
       run: |
         set -euo pipefail
-        yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+        SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+        yes | "${SDKMANAGER}" --licenses > /dev/null || true
 
     - name: Install SDK packages
       shell: bash
@@ -39,4 +57,8 @@ runs:
         PACKAGES: ${{ inputs.packages }}
       run: |
         set -euo pipefail
-        "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ${PACKAGES}
+        SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+        "${SDKMANAGER}" --version
+        "${SDKMANAGER}" ${PACKAGES}
+        echo "已安装:"
+        ls "${ANDROID_SDK_ROOT}/platforms" "${ANDROID_SDK_ROOT}/build-tools"
