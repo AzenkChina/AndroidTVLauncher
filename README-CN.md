@@ -13,6 +13,8 @@ Leanback 卡片网格，用遥控器选中即启动——除此之外没有任�
 
 - **替换系统桌面** —— 声明 `android.intent.category.HOME`（同时保留 `LAUNCHER`），可被选为默认桌面。
 - **Leanback 界面** —— `BrowseFragment`（关闭左侧导航栏）+ `ImageCardView` 卡片。
+- **顶部时钟** —— 右上角显示时间（HH:mm:ss）、带星期的公历日期和农历日期。农历依赖
+  Android 7.0（API 24）以上的系统中文历，更老的设备只显示日期和时间。
 - **按名称排序** —— 使用 `Collator`，中文应用名按拼音排序。
 - **游戏分组** —— 声明了 `android:isGame="true"` 的应用单独成组。
 - **自适应网格** —— 按真实屏幕宽度计算 3~8 列、16:9 卡片，720p / 1080p / 4K 都适用，

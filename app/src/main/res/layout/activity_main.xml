@@ -18,4 +18,20 @@
         android:textColor="@android:color/white"
         android:textSize="24sp"
         android:visibility="gone"/>
+
+    <!-- 顶部日期/农历/时间：盖在 BrowseFragment 之上，不参与焦点 -->
+    <com.jacky.launcher.widget.DateTimeHeader
+        android:id="@+id/datetime_header"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="40dp"
+        android:layout_marginEnd="40dp"
+        android:background="@drawable/bg_datetime"
+        android:gravity="end"
+        android:orientation="vertical"
+        android:paddingStart="14dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="8dp"/>
 </FrameLayout>
