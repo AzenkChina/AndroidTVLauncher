@@ -1,85 +1,78 @@
 # AndroidTVLauncher
 
-**English** | [简体中文](README-CN.md)
+[English](README-EN.md) | **简体中文**
 
 [![CI](https://github.com/AzenkChina/AndroidTVLauncher/actions/workflows/ci.yml/badge.svg)](https://github.com/AzenkChina/AndroidTVLauncher/actions/workflows/ci.yml)
 [![Release](https://github.com/AzenkChina/AndroidTVLauncher/actions/workflows/release.yml/badge.svg)](https://github.com/AzenkChina/AndroidTVLauncher/actions/workflows/release.yml)
 
-A deliberately minimal Android TV launcher. It registers itself as the `HOME` app, renders every
-launchable app as a Leanback card grid, and starts the selected app with the D-pad — nothing else.
-No media library, no video player, no web content.
+一个刻意做小的 Android TV 桌面。它把自己注册成 `HOME` 应用，把系统里所有可启动的应用铺成
+Leanback 卡片网格，用遥控器选中即启动——除此之外没有任何功能：没有媒体库、没有播放器、没有网页内容。
 
-Derived from [JackyAndroid/AndroidTVLauncher](https://github.com/JackyAndroid/AndroidTVLauncher)
-(GPL-3.0); the media/video modules were stripped, leaving ≈550 lines of Java.
+本项目派生自 [JackyAndroid/AndroidTVLauncher](https://github.com/JackyAndroid/AndroidTVLauncher)
+（GPL-3.0），去掉了其中的媒体/视频模块，只保留约 550 行 Java。
 
-## Features
+## 功能
 
-- **Home replacement** — declares `android.intent.category.HOME` (plus `LAUNCHER`), so it can be
-  chosen as the system launcher.
-- **Leanback UI** — `BrowseFragment` with navigation headers disabled and `ImageCardView` cards.
-- **Alphabetical order** — `Collator` sorting, so Chinese app names come out in pinyin order.
-- **Favorites section** — long-press a card (or press the remote's menu key) and pick "Pin" to add it
-  to a favorites group shown above the app list. The group is hidden while empty, capped at two rows,
-  and cards inside it offer "Remove" / "Uninstall" instead.
-- **Adaptive grid** — 3–8 columns and 16:9 cards computed from the real screen width; works on
-  720p / 1080p / 4K and on boxes that report an unusual density.
-- **Live list** — the grid is rebuilt when apps are installed, removed or updated, without a reboot.
-- **Non-blocking icons** — decoded on a 2-thread pool, cached in an `LruCache` (64 entries), with a
-  placeholder while loading.
-- **Fail-safe launching** — explicit `ComponentName`, `FLAG_ACTIVITY_NEW_TASK`, and a toast plus
-  list refresh if the app disappeared in the meantime.
-- **Only your own apps** — every `FLAG_SYSTEM` app is hidden, so the grid only lists what you
-  installed; the system Settings app is pinned as the very last card so it stays reachable.
+- **替换系统桌面** —— 声明 `android.intent.category.HOME`（同时保留 `LAUNCHER`），可被选为默认桌面。
+- **Leanback 界面** —— `BrowseFragment`（关闭左侧导航栏）+ `ImageCardView` 卡片。
+- **按名称排序** —— 使用 `Collator`，中文应用名按拼音排序。
+- **常用分组** —— 长按卡片（或按遥控器菜单键）选「置顶」即可加入「常用」，显示在应用列表之前；
+  常用为空时整组隐藏，最多两行，组内长按则是「剔除 / 卸载」。
+- **自适应网格** —— 按真实屏幕宽度计算 3~8 列、16:9 卡片，720p / 1080p / 4K 都适用，
+  也能兼容 density 上报不规范的盒子。
+- **列表实时刷新** —— 应用被安装、卸载或更新后自动重建列表，不需要重启设备。
+- **图标不阻塞界面** —— 由 2 个后台线程解码，`LruCache` 缓存 64 个，加载期间显示占位图。
+- **启动有兜底** —— 用 `ComponentName` 精确启动并带 `FLAG_ACTIVITY_NEW_TASK`；
+  应用已被卸载时弹提示并立即刷新。
+- **只显示自己装的应用** —— 系统自带应用（`FLAG_SYSTEM`）全部屏蔽，网格里只留你自己装的应用；
+  系统「设置」固定作为最后一张卡片，保证还能进设置。
 
-## Layout
+## 布局
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Applications                                 │
+│ 应用                                         │
 │ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐  │
-│ │  icon  │ │  icon  │ │  icon  │ │  icon  │  │
+│ │  图标  │ │  图标  │ │  图标  │ │  图标  │  │
 │ └────────┘ └────────┘ └────────┘ └────────┘  │
 │ ┌────────┐ ┌────────┐ ...                    │
-│ │  icon  │ │  icon  │                        │
+│ │  图标  │ │  图标  │                        │
 │ └────────┘ └────────┘                        │
-│ Games                                        │
+│ 游戏                                         │
 │ ┌────────┐ ...                               │
 └──────────────────────────────────────────────┘
 ```
 
-Every row holds as many cards as fit the screen; the section title is drawn on the first row of
-each section only.
+每行能放几张卡片由屏幕宽度决定；分组标题只画在该组的第一行。
 
-## Code map
+## 代码结构
 
-| File | Responsibility |
+| 文件 | 职责 |
 | --- | --- |
-| `app/src/main/java/com/jacky/launcher/main/MainActivity.java` | Home entry point: scans apps, builds rows, handles clicks, refreshes on package changes |
-| `app/src/main/java/com/jacky/launcher/app/AppDataManage.java` | One `queryIntentActivities` pass → dedupe, filter, sort |
-| `app/src/main/java/com/jacky/launcher/app/AppModel.java` | Card data (`packageName`, `launcherName`, `name`, `game`) |
-| `app/src/main/java/com/jacky/launcher/app/AppCardPresenter.java` | Card rendering + asynchronous icon loading/caching |
+| `app/src/main/java/com/jacky/launcher/main/MainActivity.java` | 桌面入口：扫描应用、拼行、处理点击、监听应用变更 |
+| `app/src/main/java/com/jacky/launcher/app/AppDataManage.java` | 一次 `queryIntentActivities` → 去重、过滤、排序 |
+| `app/src/main/java/com/jacky/launcher/app/AppModel.java` | 卡片数据（`packageName` / `launcherName` / `name` / `game`） |
+| `app/src/main/java/com/jacky/launcher/app/AppCardPresenter.java` | 卡片渲染 + 图标异步加载与缓存 |
 
-## Build
+## 构建
 
-Requirements: **JDK 8** (AGP 3.3.0 / Gradle 4.10.1 do not run on newer JDKs) and Android SDK
-Platform 27. The SDK path goes into `local.properties` (`sdk.dir=...`).
+环境要求：**JDK 8**（AGP 3.3.0 / Gradle 4.10.1 不支持更高版本的 JDK）、Android SDK Platform 27，
+并在 `local.properties` 里配置 `sdk.dir=...`。
 
 ```bash
-./gradlew assembleDebug     # debug APK
-./gradlew assembleRelease   # signed release APK (see below)
+./gradlew assembleDebug     # debug 包
+./gradlew assembleRelease   # 签名 release 包（见下节）
 ```
 
-Key config: `minSdkVersion 17`, `compileSdkVersion 27`, `targetSdkVersion 27`, version `2.2 (22)`.
+关键配置：`minSdkVersion 17`、`compileSdkVersion 27`、`targetSdkVersion 27`、版本号 `2.2 (22)`。
 
-## Signing
+## 签名
 
-The release build is signed with `AndroidTVLauncherKey.jks`, which is **committed to this repository
-on purpose**: this is a personal project, the key was generated ad hoc, and there is nothing to
-protect. CI therefore needs no secrets at all.
+release 包用仓库里的 `AndroidTVLauncherKey.jks` 签名，这个文件是**故意提交进仓库的**：
+本项目是自用工程，密钥是临时生成的，没有保密需求，因此 CI 不需要任何 secrets。
 
-Defaults live in `app/build.gradle` — keystore `AndroidTVLauncherKey.jks` at the repo root, alias
-`launcher`. They can still be overridden by `-P` properties, `local.properties`, or environment
-variables:
+默认值写在 `app/build.gradle` 里（仓库根目录的 `AndroidTVLauncherKey.jks`，alias 为 `launcher`），
+仍可用 `-P` 参数、`local.properties` 或环境变量覆盖：
 
 ```properties
 RELEASE_STORE_FILE=path/to/another.jks
@@ -88,62 +81,58 @@ RELEASE_KEY_ALIAS=...
 RELEASE_KEY_PASSWORD=...
 ```
 
-If the keystore file is missing, the build prints a warning and produces an **unsigned** release APK.
+keystore 文件不存在时，构建会打印一条警告并产出**未签名**的 release 包。
 
 ## CI/CD
 
-Two GitHub Actions workflows are included:
+仓库内置两个 GitHub Actions 工作流：
 
-| Workflow | Trigger | Result |
+| 工作流 | 触发条件 | 结果 |
 | --- | --- | --- |
-| [`ci.yml`](.github/workflows/ci.yml) | push to `master`/`main`, any PR, manual run | builds a debug APK and uploads it as the `app-debug-<sha>` artifact |
-| [`release.yml`](.github/workflows/release.yml) | pushing a tag matching `v*` | builds a **signed** release APK, verifies the signature, and publishes a GitHub Release with the APK attached |
+| [`ci.yml`](.github/workflows/ci.yml) | push 到 `master`/`main`、任意 PR、手动触发 | 构建 debug APK，作为 `app-debug-<sha>` 产物上传 |
+| [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签 | 构建**已签名**的 release APK、校验签名，并发布带 APK 附件的 GitHub Release |
 
-No repository secrets are required: the keystore is committed and the signing defaults are part of
-the build script.
+不需要配置任何 Secrets：keystore 随仓库提交，签名默认值写在构建脚本里。
 
-### Cut a release
+### 发一个版本
 
 ```bash
 git tag -a v2.3.0 -m "2.3.0"
 git push origin v2.3.0
 ```
 
-The tag drives the version: `v2.3.0` → `versionName 2.3.0`, `versionCode 20300`
-(`major * 10000 + minor * 100 + patch`). `v1` and `v1.2` tags are accepted too.
+标签同时决定版本号：`v2.3.0` → `versionName 2.3.0`、`versionCode 20300`
+（`major * 10000 + minor * 100 + patch`）；`v1`、`v1.2` 这种标签也支持。
 
-Notes:
+注意：
 
-- CI runs inside a pinned `eclipse-temurin:8-jdk` container, so the build environment does not
-  drift with the runner image. The current `sdkmanager` requires JDK 17, so the SDK is bootstrapped
-  with the 2020 command-line tools (`6609375`), which still run on Java 8.
-- Dependencies resolve from `google()` and `mavenCentral()` only. If a transitive dependency of
-  AGP 3.3.0 fails to resolve, uncomment `jcenter()` in `build.gradle` temporarily.
+- CI 跑在固定镜像 `eclipse-temurin:8-jdk` 里，构建环境不随 runner 镜像变化。新版 `sdkmanager`
+  需要 JDK 17，所以 SDK 用 2020 年的命令行工具（`6609375`）引导安装 —— 那一版仍支持 Java 8。
+- 依赖只走 `google()` 和 `mavenCentral()`；万一 AGP 3.3 的某个传递依赖解析失败，
+  可在 `build.gradle` 里临时取消 `jcenter()` 的注释。
 
-## Customize
+## 自定义
 
-- **Hidden packages** — `HIDDEN_PACKAGES` in `AppDataManage`; the launcher never lists itself.
-- **System apps** — every `FLAG_SYSTEM` app is hidden. Add exceptions to `VISIBLE_SYSTEM_APPS`
-  (for example a preinstalled Play Store), and set `SETTINGS_PACKAGE` if auto-detection picks a
-  different settings app than the one you want pinned at the end.
-- **Card size / columns** — `card_width` and `card_gap` in `res/values/dimens.xml`
-  (columns are derived from screen width, clamped to 3–8).
-- **Section titles, empty state, toast** — `res/values/strings.xml` and `res/values-zh-rCN/strings.xml`.
-- **Theme/colors** — `res/values/colors.xml` (`detail_background` is the focused card colour).
+- **隐藏应用** —— `AppDataManage` 里的 `HIDDEN_PACKAGES`；桌面自身永远不会列出。
+- **系统应用** —— 所有 `FLAG_SYSTEM` 应用都会被隐藏。需要放行个别系统应用（比如盒子自带的
+  Play 商店）就加进 `VISIBLE_SYSTEM_APPS`；如果自动识别的设置应用不是你想要的，
+  把 `SETTINGS_PACKAGE` 写成那个包名即可。
+- **卡片尺寸 / 列数** —— `res/values/dimens.xml` 的 `card_width`、`card_gap`
+  （列数由屏幕宽度推算，限制在 3~8 列）。
+- **分组名、空态文案、启动失败提示** —— `res/values/strings.xml` 与 `res/values-zh-rCN/strings.xml`。
+- **配色** —— `res/values/colors.xml`（`detail_background` 是卡片选中色）。
 
-## Notes and limitations
+## 说明与限制
 
-- Uses the old `com.android.support` libraries (leanback 27.0.1), not AndroidX.
-- `targetSdkVersion` is 27. If you raise it to 30+, you must add
-  `<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>` or a `<queries>` block,
-  otherwise the app list will come back empty.
-- The games section relies on `android:isGame="true"`; most third-party games don't declare it, so
-  the section is often absent.
-- Release builds enable `minifyEnabled` + `shrinkResources`. If a build crashes at startup, turn both
-  off in `app/build.gradle` to isolate the cause.
-- No unit tests. Originally adapted for the H96MAX RK3566 TV box (Android 11).
+- 仍然使用旧的 `com.android.support`（leanback 27.0.1），没有迁移到 AndroidX。
+- `targetSdkVersion` 是 27。如果要提到 30 以上，必须补
+  `<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>` 或 `<queries>`，
+  否则应用列表会变空。
+- 游戏分组依赖 `android:isGame="true"`；绝大多数第三方游戏并不声明它，所以这个分组经常不存在。
+- release 构建开启了 `minifyEnabled` + `shrinkResources`；如果刷机后启动即崩，先把这两项关掉以排除混淆因素。
+- 没有单元测试。最初是针对 H96MAX RK3566 电视盒子（Android 11）适配的。
 
-## License
+## 许可证
 
-GNU General Public License v3.0 — see [LICENSE](LICENSE).
-Upstream project: [JackyAndroid/AndroidTVLauncher](https://github.com/JackyAndroid/AndroidTVLauncher).
+GNU General Public License v3.0，详见 [LICENSE](LICENSE)。
+上游项目：[JackyAndroid/AndroidTVLauncher](https://github.com/JackyAndroid/AndroidTVLauncher)。
