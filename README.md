@@ -15,9 +15,6 @@ Derived from [JackyAndroid/AndroidTVLauncher](https://github.com/JackyAndroid/An
 - **Home replacement** — declares `android.intent.category.HOME` (plus `LAUNCHER`), so it can be
   chosen as the system launcher.
 - **Leanback UI** — `BrowseFragment` with navigation headers disabled and `ImageCardView` cards.
-- **Clock header** — top-right corner shows the time (HH:mm:ss), the Gregorian date with weekday,
-  and the Chinese lunar date. The lunar part needs Android 7.0 (API 24) or newer; older devices just
-  show date and time.
 - **Alphabetical order** — `Collator` sorting, so Chinese app names come out in pinyin order.
 - **Separate games section** — apps declaring `android:isGame="true"` get their own section.
 - **Adaptive grid** — 3–8 columns and 16:9 cards computed from the real screen width; works on
