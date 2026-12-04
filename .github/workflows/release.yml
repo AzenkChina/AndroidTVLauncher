@@ -32,18 +32,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Android SDK
-        uses: ./.github/actions/android-sdk
-
+      # 同 ci.yml：容器里不用 hashFiles，缓存失败不影响构建
       - name: Cache Gradle
+        continue-on-error: true
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
+          key: ${{ runner.os }}-gradle-v1
+
+      - name: Set up Android SDK
+        uses: ./.github/actions/android-sdk
 
       # v2.3.0 -> versionName 2.3.0 / versionCode 20300
       - name: Derive version from tag

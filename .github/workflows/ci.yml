@@ -37,18 +37,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Android SDK
-        uses: ./.github/actions/android-sdk
-
+      # 容器任务里 hashFiles 取不到 workspace，改用静态 key；
+      # 依赖本来就由 wrapper 和 build.gradle 锁定，改依赖时把 v1 往上加一即可。
+      # 缓存只是优化，失败了不该让构建挂掉。
       - name: Cache Gradle
+        continue-on-error: true
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
+          key: ${{ runner.os }}-gradle-v1
+
+      - name: Set up Android SDK
+        uses: ./.github/actions/android-sdk
 
       - name: Assemble debug
         run: ./gradlew --no-daemon --stacktrace assembleDebug
