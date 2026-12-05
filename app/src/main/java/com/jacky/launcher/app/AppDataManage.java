@@ -37,7 +37,7 @@ public class AppDataManage {
 
     /**
      * 固定在桌面最后一项显示的应用；null 表示自动解析系统设置应用。
-     * 如果盒子上的设置不是 {@code ACTION_SETTINGS} 指向的那个，直接写死包名。
+     * 自动解析失败或想强制指定时，直接写死包名（该包必须在 launcher 列表里）。
      */
     private static final String SETTINGS_PACKAGE = null;
 
@@ -90,9 +90,7 @@ public class AppDataManage {
             return result;
         }
 
-        String settingsPackage = SETTINGS_PACKAGE != null
-                ? SETTINGS_PACKAGE
-                : resolveSettingsPackage(pm);
+        String settingsPackage = resolveSettingsPackage(pm, resolveInfos);
 
         Set<String> seenPackages = new HashSet<>();
         for (ResolveInfo info : resolveInfos) {
@@ -134,26 +132,77 @@ public class AppDataManage {
     }
 
     /**
-     * 找出系统设置应用：取 {@code ACTION_SETTINGS} 结果里的第一个系统应用，
-     * 避免被第三方"设置类"应用或系统解析器抢走。
+     * 找出桌面最后那张"设置"卡片对应的包名。
+     *
+     * <p>不能只看 {@code ACTION_SETTINGS} 的解析结果：RK3566 这类盒子上通常有两套设置，
+     * AOSP 的 {@code com.android.settings}（有 launcher 入口、就是桌面上的卡片）和厂商的
+     * {@code com.mbx.settingsmbox}（可能没有 launcher 入口，却是 {@code ACTION_SETTINGS}
+     * 的处理器）。只按 action 认包，会把真正有卡片的那个当成普通系统应用屏蔽掉，
+     * 设置入口就消失了。</p>
+     *
+     * <p>所以只从真正出现在 launcher 列表里的包里挑，优先级：
+     * 手动指定的 {@link #SETTINGS_PACKAGE} → launcher 里未被隐藏的设置类系统应用
+     * → 能被 {@code ACTION_SETTINGS} 打开的应用 → 被隐藏的设置类应用（兜底）。</p>
      */
-    private static String resolveSettingsPackage(PackageManager pm) {
+    private static String resolveSettingsPackage(PackageManager pm, List<ResolveInfo> launcherInfos) {
+        if (SETTINGS_PACKAGE != null) {
+            return SETTINGS_PACKAGE;
+        }
+
+        Set<String> launchable = new HashSet<>();
+        List<String> settingsLike = new ArrayList<>();
+        List<String> hiddenSettingsLike = new ArrayList<>();
+        for (ResolveInfo info : launcherInfos) {
+            ActivityInfo activityInfo = info.activityInfo;
+            if (activityInfo == null || activityInfo.packageName == null) {
+                continue;
+            }
+            String packageName = activityInfo.packageName;
+            launchable.add(packageName);
+            if (isSystemApp(activityInfo.applicationInfo)
+                    && looksLikeSettings(packageName, activityInfo.name)) {
+                if (HIDDEN_PACKAGES.contains(packageName)) {
+                    hiddenSettingsLike.add(packageName);
+                } else {
+                    settingsLike.add(packageName);
+                }
+            }
+        }
+
+        // 优先恢复旧版本里本来就显示的那张设置卡片
+        if (!settingsLike.isEmpty()) {
+            return settingsLike.get(0);
+        }
+
+        // 包名被 OEM 改过时，退回到能响应 ACTION_SETTINGS 的那个
         try {
-            List<ResolveInfo> candidates =
+            List<ResolveInfo> handlers =
                     pm.queryIntentActivities(new Intent(Settings.ACTION_SETTINGS), 0);
-            for (ResolveInfo candidate : candidates) {
-                ActivityInfo info = candidate.activityInfo;
-                if (info != null && isSystemApp(info.applicationInfo)) {
+            for (ResolveInfo handler : handlers) {
+                ActivityInfo info = handler.activityInfo;
+                if (info != null && info.packageName != null
+                        && launchable.contains(info.packageName)) {
                     return info.packageName;
                 }
             }
-            if (!candidates.isEmpty() && candidates.get(0).activityInfo != null) {
-                return candidates.get(0).activityInfo.packageName;
-            }
         } catch (RuntimeException ignored) {
-            // 个别 ROM 不支持这个 action，退回下面的默认包名
+            // 个别 ROM 不支持这个 action
         }
-        return "com.android.settings";
+
+        // 最后才动用 HIDDEN_PACKAGES 里的设置类应用，保证至少留一个入口
+        if (!hiddenSettingsLike.isEmpty()) {
+            return hiddenSettingsLike.get(0);
+        }
+        return null;
+    }
+
+    /** 包名或 launcher Activity 名里带 setting 就认为是设置类应用。 */
+    private static boolean looksLikeSettings(String packageName, String activityName) {
+        if (packageName.toLowerCase(Locale.US).contains("setting")) {
+            return true;
+        }
+        return activityName != null
+                && activityName.toLowerCase(Locale.US).contains("setting");
     }
 
     private static String loadName(PackageManager pm, ActivityInfo activityInfo, String fallback) {
