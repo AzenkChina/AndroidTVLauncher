@@ -18,8 +18,8 @@
 - **替换系统桌面** —— 同时声明 `HOME` 和 `LAUNCHER`，可被选为默认桌面；`singleTask`、横屏、
   `excludeFromRecents`，不会在最近任务里留下副本。
 - **Leanback 界面** —— `BrowseFragment`（关闭左侧导航栏）+ `ImageCardView` 卡片，方向键/确认键操作。
-- **自适应网格** —— 按真实屏幕宽度计算 3~8 列，卡片固定 16:9；720p / 1080p / 4K 以及 density
-  上报不规范的盒子都能铺满一行。
+- **自适应网格** —— 按真实屏幕宽度计算 3~5 列（1080p 一般 4~5 列），卡片固定 16:9；
+  720p / 1080p / 4K 以及 density 上报不规范的盒子都能铺满一行。
 
 ### 应用列表
 
@@ -149,8 +149,9 @@ git push origin v2.6.0
 - **放行系统应用** —— `AppDataManage.VISIBLE_SYSTEM_APPS`，例如预装 Play 商店。
 - **指定系统设置** —— `AppDataManage.SETTINGS_PACKAGE`。默认会从桌面 launcher 里自动挑设置类系统应用；
   如果盒子上有多套设置、自动识别挑错，把它写成想固定的包名（该包必须有 launcher 入口）。
-- **卡片尺寸 / 列数** —— `res/values/dimens.xml` 的 `card_width`、`card_gap`；列数由屏幕宽度推算，
-  限制在 3~8。
+- **卡片尺寸 / 列数** —— `res/values/dimens.xml` 的 `card_width`、`card_gap`、`grid_side_inset`；
+  列数由可用宽度推算，限制在 3~5。
+- **图标留白** —— `AppCardPresenter` 的 `iconPadding` 系数（默认 `0.18`，调大图标更小）。
 - **文案** —— `res/values/strings.xml` 和 `res/values-zh-rCN/strings.xml`（分组名、空态、菜单、toast）。
 - **配色** —— `res/values/colors.xml`（`detail_background` 是卡片选中色）。
 

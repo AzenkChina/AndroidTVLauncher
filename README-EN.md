@@ -20,8 +20,8 @@ Derived from [JackyAndroid/AndroidTVLauncher](https://github.com/JackyAndroid/An
   launcher; `singleTask`, landscape-only and `excludeFromRecents`, so it leaves no duplicate in Recents.
 - **Leanback UI** — `BrowseFragment` with navigation headers disabled plus `ImageCardView` cards,
   driven by the D-pad and OK key.
-- **Adaptive grid** — 3–8 columns and 16:9 cards computed from the real screen width; works on
-  720p / 1080p / 4K and on boxes that report an unusual density.
+- **Adaptive grid** — 3–5 columns (four to five on 1080p) and 16:9 cards computed from the real
+  screen width; works on 720p / 1080p / 4K and on boxes that report an unusual density.
 
 ### App list
 
@@ -162,8 +162,10 @@ Tags must look like `v1`, `v1.2` or `v1.2.3`, and they drive the version:
 - **Which settings app** — `AppDataManage.SETTINGS_PACKAGE`. By default the launcher picks a
   settings-like system app from its own launcher entries; if a box has several settings apps and the
   wrong one is picked, set the package you want pinned (it must have a launcher entry).
-- **Card size / columns** — `card_width` and `card_gap` in `res/values/dimens.xml`; columns are derived
-  from the screen width and clamped to 3–8.
+- **Card size / columns** — `card_width`, `card_gap` and `grid_side_inset` in `res/values/dimens.xml`;
+  columns are derived from the usable width and clamped to 3–5.
+- **Icon inset** — the `iconPadding` factor in `AppCardPresenter` (default `0.18`; larger means a
+  smaller icon).
 - **Text** — `res/values/strings.xml` and `res/values-zh-rCN/strings.xml` (section names, empty state,
   menu items, toasts).
 - **Colors** — `res/values/colors.xml` (`detail_background` is the focused card colour).

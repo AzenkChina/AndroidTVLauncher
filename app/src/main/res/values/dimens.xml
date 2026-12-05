@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 理想卡片宽度，用于估算一行的列数；实际宽度由屏幕宽度均分得到 -->
-    <dimen name="card_width">156dp</dimen>
+    <!-- 理想卡片宽度，用于估算一行的列数；实际宽度由可用宽度均分得到 -->
+    <dimen name="card_width">190dp</dimen>
     <!-- 卡片间距，同时作为列数估算的余量 -->
-    <dimen name="card_gap">12dp</dimen>
+    <dimen name="card_gap">16dp</dimen>
+    <!-- 与 Leanback 行左右内边距（browsePaddingStart/End = 56dp）保持一致 -->
+    <dimen name="grid_side_inset">56dp</dimen>
+    <!-- 覆盖 Leanback 默认的 8dp 卡间距，保证这里的计算和实际排布一致 -->
+    <dimen name="lb_browse_item_horizontal_spacing">16dp</dimen>
 </resources>

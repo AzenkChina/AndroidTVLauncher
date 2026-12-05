@@ -93,6 +93,14 @@ public class AppCardPresenter extends Presenter {
         cardView.setMainImageDimensions(mCardWidth, mCardHeight);
         cardView.setMainImageScaleType(ImageView.ScaleType.CENTER_INSIDE);
 
+        // 方形应用图标会被 CENTER_INSIDE 拉到和图片区一样高，看起来像“图标撑满卡片”。
+        // 给图片区留一圈内边距，让图标只占约 2/3 高度，卡片周围也有呼吸感。
+        int iconPadding = Math.round(Math.min(mCardWidth, mCardHeight) * 0.18f);
+        ImageView mainImage = cardView.getMainImageView();
+        if (mainImage != null) {
+            mainImage.setPadding(iconPadding, iconPadding, iconPadding, iconPadding);
+        }
+
         final CardViewHolder holder = new CardViewHolder(cardView);
         cardView.setOnLongClickListener(new View.OnLongClickListener() {
             @Override

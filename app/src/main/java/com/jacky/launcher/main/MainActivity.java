@@ -48,6 +48,10 @@ public class MainActivity extends Activity implements AppCardPresenter.OnAppLong
     /** "常用"最多显示几行。 */
     private static final int FAVORITE_ROWS = 2;
 
+    /** 每行卡片数的上下限：一般 4~5 张，窄屏降到 3 张。 */
+    private static final int MIN_COLUMNS = 3;
+    private static final int MAX_COLUMNS = 5;
+
     private BrowseFragment mBrowseFragment;
     private ListRowPresenter mRowPresenter;
     private AppCardPresenter mCardPresenter;
@@ -55,7 +59,7 @@ public class MainActivity extends Activity implements AppCardPresenter.OnAppLong
     private FavoritesStore mFavorites;
     private TextView mEmptyView;
     /** 每行卡片数，按屏幕宽度动态计算。 */
-    private int mColumns = 5;
+    private int mColumns = MAX_COLUMNS;
 
     /** 当前焦点所在的卡片，供遥控器菜单键使用。 */
     private AppModel mSelectedApp;
@@ -154,20 +158,28 @@ public class MainActivity extends Activity implements AppCardPresenter.OnAppLong
     }
 
     /**
-     * 按屏幕宽度估算一行放几张卡片，再把行宽均分给每张卡片。
+     * 按屏幕宽度估算一行放几张卡片，再把可用宽度均分给每张卡片。
      *
      * <p>不直接写死像素：盒子的 density 上报差异很大（1080p 可能报 320dpi 也可能报 160dpi），
-     * 先按理想宽度估列数并限制在 3~8 列，再反算卡片宽度，保证任何分辨率都能铺满一行。</p>
+     * 所以先按理想宽度估列数并限制在 3~5 列，再反算卡片宽度。</p>
+     *
+     * <p>卡片宽度按“屏幕宽度减去左右内边距”来算：Leanback 的每一行本身有
+     * browsePaddingStart/End（56dp）的内边距，如果按整屏宽度算，卡片会顶满两侧甚至超出一截，
+     * 所以这里按可用宽度反算。</p>
      */
     private void initCardMetrics() {
         int desiredWidth = getResources().getDimensionPixelSize(R.dimen.card_width);
         int gap = getResources().getDimensionPixelSize(R.dimen.card_gap);
+        int sideInset = getResources().getDimensionPixelSize(R.dimen.grid_side_inset);
 
         DisplayMetrics metrics = new DisplayMetrics();
         getWindowManager().getDefaultDisplay().getMetrics(metrics);
 
-        mColumns = Math.max(3, Math.min(8, metrics.widthPixels / (desiredWidth + gap)));
-        int cardWidth = metrics.widthPixels / mColumns - gap;
+        int usableWidth = Math.max(1, metrics.widthPixels - sideInset * 2);
+        mColumns = Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS,
+                usableWidth / (desiredWidth + gap)));
+
+        int cardWidth = Math.max(1, (usableWidth - gap * (mColumns - 1)) / mColumns);
         int cardHeight = cardWidth * 9 / 16;
 
         mCardPresenter = new AppCardPresenter(cardWidth, cardHeight, this);
