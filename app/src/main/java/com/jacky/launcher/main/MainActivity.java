@@ -24,6 +24,7 @@ import android.support.v17.leanback.widget.RowPresenter;
 import android.util.DisplayMetrics;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -37,6 +38,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 /**
  * 极简 TV 桌面。
@@ -68,6 +70,9 @@ public class MainActivity extends Activity implements AppCardPresenter.OnAppLong
     private boolean mDirty;
     private boolean mResumed;
     private boolean mReceiverRegistered;
+    
+    /** 桌面背景候选图，每次启动随机挑一张。 */
+    private static final int[] BACKGROUNDS = {R.drawable.bg001, R.drawable.bg002};
 
     private final BroadcastReceiver mPackageReceiver = new BroadcastReceiver() {
         @Override
@@ -112,6 +117,22 @@ public class MainActivity extends Activity implements AppCardPresenter.OnAppLong
 
         registerPackageReceiver();
         rebuildRows();
+        applyRandomBackground();
+    }
+
+    /**
+     * 每次启动随机挑一张背景图。
+     *
+     * <p>刻意不持久化：需求是"每次启动随机"，把索引存进 SharedPreferences 会让第二次启动之后
+     * 永远复用同一张。进程被回收后重建、或者桌面被重新拉起，都会走到这里换一张。</p>
+     */
+    private void applyRandomBackground() {
+        ImageView background = (ImageView) findViewById(R.id.background_view);
+        if (background == null) {
+            return;
+        }
+        int index = new Random().nextInt(BACKGROUNDS.length);
+        background.setImageResource(BACKGROUNDS[index]);
     }
 
     @Override

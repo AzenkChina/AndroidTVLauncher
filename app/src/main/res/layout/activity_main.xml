@@ -3,6 +3,15 @@
              android:layout_height="match_parent"
              android:background="@android:color/black">
 
+    <!-- 随机背景：代码在 onCreate 里挑一张塞进来；CENTER_CROP 铺满屏幕且不变形 -->
+    <ImageView
+        android:id="@+id/background_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:background="@android:color/black"
+        android:importantForAccessibility="no"/>
+
     <fragment
         android:id="@+id/browse_fragment"
         android:name="android.support.v17.leanback.app.BrowseFragment"
